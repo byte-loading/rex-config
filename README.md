@@ -49,7 +49,7 @@ git -C ~/.config/rex pull --ff-only && rex config reload
 
 Popup bindings and layout presets are only registered when their required binaries are found on the local machine:
 
-- **Popups**: `tmx`, `lazygit`, `nvim`, `btop` (`btop4win` on Windows), `yazi`, `fzf-copy.py` (`python3`/`python` + `fzf >= 0.58` + `fd`, optional `ghq` / `zoxide`)
+- **Popups**: `tmx`, `lazygit`, `nvim`, `btop` (`btm` / `bottom` on Windows), `yazi`, `fzf-copy.py` (`python3`/`python` + `fzf >= 0.58` + `fd`, optional `ghq` / `zoxide`)
 - **Layouts**: `agy_lazygit` (`agy` + `lazygit`)
 
 Inspect detected platform, paths, and enabled bindings anytime with:
