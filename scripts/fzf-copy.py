@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 USAGE = """Usage:
@@ -57,49 +58,69 @@ def need(cmd: str) -> str:
 def osc52_copy(text: str) -> bool:
     payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
     seq = f"\033]52;c;{payload}\007"
+    wrote = False
+    if sys.platform != "win32":
+        try:
+            with open("/dev/tty", "w", encoding="utf-8") as tty:
+                tty.write(seq)
+                tty.flush()
+            wrote = True
+        except OSError:
+            pass
+    if not wrote:
+        try:
+            sys.stdout.write(seq)
+            sys.stdout.flush()
+            wrote = True
+        except OSError:
+            return False
+    # 留出短暂缓冲，避免浮窗随进程退出立即关闭时截断 OSC 52 序列
+    time.sleep(0.05)
+    return True
+
+
+def _write_local_clipboard(text: str) -> bool:
     try:
-        with open("/dev/tty", "w", encoding="utf-8") as tty:
-            tty.write(seq)
-            tty.flush()
-        return True
-    except OSError:
-        sys.stdout.write(seq)
-        sys.stdout.flush()
-        return True
+        if sys.platform == "darwin" and shutil.which("pbcopy"):
+            subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=True)
+            return True
+
+        if sys.platform == "win32":
+            if shutil.which("clip.exe"):
+                enc = locale.getpreferredencoding(False) or "utf-8"
+                subprocess.run(["clip.exe"], input=text.encode(enc, errors="replace"), check=True)
+                return True
+            if shutil.which("powershell"):
+                subprocess.run(
+                    ["powershell", "-NoProfile", "-Command", "$input | Set-Clipboard"],
+                    input=text.encode("utf-8"),
+                    check=True,
+                )
+                return True
+            return False
+
+        if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
+            subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=True)
+            return True
+
+        if os.environ.get("DISPLAY"):
+            if shutil.which("xclip"):
+                subprocess.run(["xclip", "-selection", "clipboard"], input=text.encode("utf-8"), check=True)
+                return True
+            if shutil.which("xsel"):
+                subprocess.run(["xsel", "--clipboard", "--input"], input=text.encode("utf-8"), check=True)
+                return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return False
 
 
 def copy_to_clipboard(text: str) -> None:
-    if sys.platform == "darwin" and shutil.which("pbcopy"):
-        subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=True)
-        return
-
-    if sys.platform == "win32":
-        if shutil.which("clip.exe"):
-            enc = locale.getpreferredencoding(False) or "utf-8"
-            subprocess.run(["clip.exe"], input=text.encode(enc, errors="replace"), check=True)
-            return
-        if shutil.which("powershell"):
-            subprocess.run(
-                ["powershell", "-NoProfile", "-Command", "$input | Set-Clipboard"],
-                input=text.encode("utf-8"),
-                check=True,
-            )
-            return
-        die("fcf: no clipboard command found on Windows")
-
-    if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
-        subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=True)
-        return
-
-    if os.environ.get("DISPLAY"):
-        if shutil.which("xclip"):
-            subprocess.run(["xclip", "-selection", "clipboard"], input=text.encode("utf-8"), check=True)
-            return
-        if shutil.which("xsel"):
-            subprocess.run(["xsel", "--clipboard", "--input"], input=text.encode("utf-8"), check=True)
-            return
-
-    osc52_copy(text)
+    local_ok = _write_local_clipboard(text)
+    in_rex = bool(os.environ.get("REX_BLOCK"))
+    osc_ok = osc52_copy(text) if (in_rex or not local_ok) else False
+    if not local_ok and not osc_ok:
+        die("fcf: failed to copy to clipboard")
 
 
 def short_path(p: Path) -> str:

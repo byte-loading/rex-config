@@ -59,11 +59,24 @@ local function get_pane_cwd(ctx)
   return cwd
 end
 
+local function is_same_host(target_win, proc_home)
+  if target_win ~= env.is_windows then
+    return false
+  end
+  if not proc_home or proc_home == "" or env.home_dir == "" then
+    return true
+  end
+  if env.is_windows then
+    return proc_home:lower() == env.home_dir:lower()
+  end
+  return proc_home == env.home_dir
+end
+
 local function resolve_script_command(script_name, script_args, target_win, proc_home)
   local script_path
   local py
 
-  if target_win == env.is_windows then
+  if is_same_host(target_win, proc_home) then
     script_path = env.script_path(script_name)
     py = env.python_bin() or (target_win and "python" or "python3")
   elseif target_win then
