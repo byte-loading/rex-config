@@ -224,7 +224,7 @@ M.bind("ctrl+b>g", { command = { "lazygit" }, label = "lazygit" })
 M.bind("ctrl+b>v", { command = { "nvim" }, label = "nvim" })
 M.bind("ctrl+b>b", {
   command         = { "btop" },
-  windows_command = { "btm" },
+  windows_command = { "btop4win" },
   label           = "btop",
   use_cwd         = false,
 })
